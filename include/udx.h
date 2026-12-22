@@ -248,6 +248,7 @@ struct udx_sack_block_s {
 
   uint8_t color;
 
+  udx_queue_node_t queue;   // in udx_sack_tree_t.recent
   udx_queue_t packet_queue; // udx_buf_t
 };
 
@@ -255,6 +256,7 @@ typedef struct {
   udx_sack_block_t *root;
   udx_sack_block_t *sentinel; // sentinel simplifies code over using NULL for empty leaf nodes
   udx_sack_block_t _sentinel;
+  udx_queue_t recent; // udx_sack_block_t, last changed first
 } udx_sack_tree_t;
 
 typedef enum {
