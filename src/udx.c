@@ -666,14 +666,14 @@ send_ack (udx_stream_t *stream) {
     } sacks[UDX_MAX_SACKS];
   } pkt;
 
-  udx_sack_block_t *p = udx_sack_tree_min(&stream->sack_tree);
+  // when there are too many ranges, report the ones that changed last (rfc 2018 4). keep them
+  // in sequence order, as the remote would take anything else for reordering (rack 6.2 step 3)
+  udx_sack_block_t *blocks[UDX_MAX_SACKS];
+  int nsacks = udx_sack_tree_recent(&stream->sack_tree, blocks, UDX_MAX_SACKS);
 
-  int nsacks = 0;
-  while (p != NULL && nsacks < UDX_MAX_SACKS) {
-    pkt.sacks[nsacks].start = udx__swap_uint32_if_be(p->start);
-    pkt.sacks[nsacks].end = udx__swap_uint32_if_be(p->end);
-    nsacks++;
-    p = udx_sack_tree_next(&stream->sack_tree, p);
+  for (int i = 0; i < nsacks; i++) {
+    pkt.sacks[i].start = udx__swap_uint32_if_be(blocks[i]->start);
+    pkt.sacks[i].end = udx__swap_uint32_if_be(blocks[i]->end);
   }
 
   // debug_printf("sending ack ack=%u nsasks=%d\n", stream->ack, nsacks);
@@ -1560,6 +1560,9 @@ process_data_packet (udx_stream_t *stream, int type, uint32_t seq, char *data, s
   // store data in a sack block
 
   udx_sack_block_t *block = udx_sack_tree_find(&stream->sack_tree, seq);
+
+  // also for a duplicate, the remote may have missed our acks for it
+  if (block) udx_sack_tree_touch(&stream->sack_tree, block);
 
   // if we've already sacked the packet there is nothing to do
   if (block && block->end != seq) {

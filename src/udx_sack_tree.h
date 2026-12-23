@@ -16,7 +16,15 @@ udx_sack_tree_insert (udx_sack_tree_t *tree, udx_sack_block_t *block);
 void
 udx_sack_tree_remove (udx_sack_tree_t *tree, udx_sack_block_t *block);
 
-// walk the sack tree from the left to write the sack packet
+// move a block to the front of tree->recent
+void
+udx_sack_tree_touch (udx_sack_tree_t *tree, udx_sack_block_t *block);
+
+// the last changed blocks, in sequence order. returns how many
+int
+udx_sack_tree_recent (udx_sack_tree_t *tree, udx_sack_block_t **blocks, int max);
+
+// the next block in sequence order
 udx_sack_block_t *
 udx_sack_tree_next (udx_sack_tree_t *tree, udx_sack_block_t *block);
 

@@ -1,4 +1,5 @@
 #include "internal.h"
+#include "queue.h"
 #include "udx_sack_tree.h"
 #include <stdbool.h>
 #include <string.h>
@@ -88,6 +89,7 @@ udx_sack_tree_init (udx_sack_tree_t *tree) {
   rbt_black(tree->sentinel);
   tree->root = tree->sentinel;
   tree->root->parent = NULL; // keep root->parent NULL to simplify debugging
+  udx__queue_init(&tree->recent);
 }
 
 static void
@@ -113,6 +115,8 @@ void
 udx_sack_tree_insert (udx_sack_tree_t *tree, udx_sack_block_t *block) {
   udx_sack_block_t **root = &tree->root;
   udx_sack_block_t *sentinel = tree->sentinel;
+
+  udx__queue_head(&tree->recent, &block->queue);
 
   if (*root == sentinel) {
     block->parent = NULL;
@@ -186,6 +190,8 @@ udx_sack_tree_min (udx_sack_tree_t *tree) {
 
 void
 udx_sack_tree_remove (udx_sack_tree_t *tree, udx_sack_block_t *block) {
+
+  udx__queue_unlink(&tree->recent, &block->queue);
 
   udx_sack_block_t **root = &tree->root;
   udx_sack_block_t *sentinel = tree->sentinel;
@@ -366,4 +372,30 @@ udx_sack_tree_next (udx_sack_tree_t *tree, udx_sack_block_t *block) {
     }
     block = parent;
   }
+}
+
+void
+udx_sack_tree_touch (udx_sack_tree_t *tree, udx_sack_block_t *block) {
+  udx__queue_unlink(&tree->recent, &block->queue);
+  udx__queue_head(&tree->recent, &block->queue);
+}
+
+int
+udx_sack_tree_recent (udx_sack_tree_t *tree, udx_sack_block_t **blocks, int max) {
+  int len = min_uint32(tree->recent.len, max);
+  udx_queue_node_t *p = &tree->recent.node;
+
+  // new data arrives in order, so filling in from the back is close to sorted already
+  for (int i = len - 1; i >= 0; i--) {
+    p = p->next;
+    udx_sack_block_t *block = udx__queue_data(p, udx_sack_block_t, queue);
+
+    int j = i;
+    for (; j + 1 < len && seq_compare(blocks[j + 1]->start, block->start) < 0; j++) {
+      blocks[j] = blocks[j + 1];
+    }
+    blocks[j] = block;
+  }
+
+  return len;
 }
