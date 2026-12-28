@@ -26,6 +26,7 @@ list(APPEND tests
   stream-write-read-perf
   stream-change-remote
   stream-change-remote-mtu
+  stream-change-remote-resend
   stream-multiple
   stream-write-read-receive-window
   stream-write-read-receive-window-2

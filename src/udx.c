@@ -1043,6 +1043,16 @@ retransmit_packet (udx_stream_t *stream, udx_packet_t *pkt) {
   *(uint32_t *) (pkt->header + 16) = udx__swap_uint32_if_be(stream->ack);
   _send_packet(stream, pkt, true);
 
+  if (stream->remote_changing && seq_compare(pkt->seq, stream->seq_on_remote_changed) < 0) {
+    // That went to the previous remote. The path may be gone, but the new one may only take
+    // smaller packets, so try both.
+    if (pkt->is_mtu_probe) mtu_unprobeify_packet(pkt, stream); // a tail loss probe can be one
+    uint32_t *id = (uint32_t *) (pkt->header + 4);
+    *id = udx__swap_uint32_if_be(stream->remote_id);
+    uv_udp_try_send(&stream->socket->uv_udp, pkt->bufs, pkt->nwbufs + 1, (struct sockaddr *) &stream->remote_addr);
+    *id = udx__swap_uint32_if_be(pkt->remote_id);
+  }
+
   stream->retransmit_count++;
 
   if (inflight_queue_was_empty) {

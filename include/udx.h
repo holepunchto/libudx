@@ -472,8 +472,8 @@ struct udx_packet_s {
                      // when 0, packet has been acked and is not in flight. the packet may be free().
   uint16_t size;
 
-  // Store the remote identity per packet so partially constructed packets and
-  // retransmits keep going to the original host after udx_stream_change_remote().
+  // Store the remote identity per packet so partially constructed packets keep
+  // going to the original host after udx_stream_change_remote(). Retransmits go to both.
   struct sockaddr_storage remote_addr;
   int remote_addr_len;
   uint32_t remote_id;
